@@ -1,0 +1,176 @@
+{
+  "event": {
+    "utc": "2023-12-22T04:40:00+00:00",
+    "grid": [
+      "平潭东侧",
+      25.5,
+      120.25
+    ],
+    "modelSHA256": "670405b05ba63ab3e9778ac50b6d0f6492dad4486df4b665edc31a768a14de5d",
+    "performance": [
+      {
+        "issue": "2023-12-22T04:00:00+00:00",
+        "valid": "2023-12-22T05:00:00+00:00",
+        "nominalLead": 1,
+        "minutesToObs": 40,
+        "cycle": "2023-12-21T18:00:00+00:00",
+        "lastInputModified": "2023-12-21T21:33:46+00:00",
+        "directWaveModified": "2023-12-21T21:31:17+00:00",
+        "pred": 3.6123,
+        "reference": 3.62,
+        "persistence": 3.63
+      },
+      {
+        "issue": "2023-12-21T23:00:00+00:00",
+        "valid": "2023-12-22T05:00:00+00:00",
+        "nominalLead": 6,
+        "minutesToObs": 340,
+        "cycle": "2023-12-21T12:00:00+00:00",
+        "lastInputModified": "2023-12-21T15:32:00+00:00",
+        "directWaveModified": "2023-12-21T15:30:34+00:00",
+        "pred": 3.5033,
+        "reference": 3.67,
+        "persistence": 3.72
+      },
+      {
+        "issue": "2023-12-21T17:00:00+00:00",
+        "valid": "2023-12-22T05:00:00+00:00",
+        "nominalLead": 12,
+        "minutesToObs": 700,
+        "cycle": "2023-12-21T06:00:00+00:00",
+        "lastInputModified": "2023-12-21T09:31:45+00:00",
+        "directWaveModified": "2023-12-21T09:31:12+00:00",
+        "pred": 3.3276,
+        "reference": 3.72,
+        "persistence": 3.85
+      },
+      {
+        "issue": "2023-12-21T05:00:00+00:00",
+        "valid": "2023-12-22T05:00:00+00:00",
+        "nominalLead": 24,
+        "minutesToObs": 1420,
+        "cycle": "2023-12-20T18:00:00+00:00",
+        "lastInputModified": "2023-12-20T21:34:01+00:00",
+        "directWaveModified": "2023-12-20T21:37:22+00:00",
+        "pred": 3.1047,
+        "reference": 3.68,
+        "persistence": 4.18
+      }
+    ],
+    "station": "福建省海洋预报台 3 号浮标",
+    "hs": 3.0,
+    "hmax": 3.9,
+    "wind": 14.2,
+    "direction": 345,
+    "source": "https://hyyyj.fujian.gov.cn/xxgk/tzgg/202407/t20240722_6486942.htm",
+    "location": "报告给出事发点东南约 32 海里，无精确站位",
+    "refSource": "https://registry.opendata.aws/noaa-gfs-bdp-pds/"
+  },
+  "coast": {
+    "station": "平潭 58944",
+    "lat": 25.5166666,
+    "lon": 119.7833333,
+    "gridLat": 25.479988,
+    "gridLon": 120.234375,
+    "km": 45.45,
+    "start": "2024-07-01T00:00:00+00:00",
+    "end": "2025-08-24T21:00:00+00:00",
+    "source": "https://registry.opendata.aws/noaa-isd/",
+    "wind": {
+      "n": 3237,
+      "mae": 5.2057,
+      "bias": 5.1097,
+      "r": 0.7665,
+      "rmse": 5.9488
+    },
+    "pressure": {
+      "n": 3236,
+      "mae": 0.6375,
+      "bias": -0.5509,
+      "r": 0.9977,
+      "rmse": 0.7869
+    },
+    "highWind": {
+      "wind": {
+        "n": 16,
+        "mae": 10.8969,
+        "bias": 10.8969,
+        "r": 0.3725,
+        "rmse": 11.1554
+      },
+      "pressure": {
+        "n": 16,
+        "mae": 1.2,
+        "bias": -1.2,
+        "r": 0.9978,
+        "rmse": 1.3048
+      }
+    },
+    "byYear": {
+      "2024": {
+        "wind": {
+          "n": 1360,
+          "mae": 5.5166,
+          "bias": 5.4417,
+          "r": 0.8154,
+          "rmse": 6.3233
+        },
+        "pressure": {
+          "n": 1359,
+          "mae": 0.6929,
+          "bias": -0.6253,
+          "r": 0.9973,
+          "rmse": 0.8538
+        }
+      },
+      "2025": {
+        "wind": {
+          "n": 1877,
+          "mae": 4.9804,
+          "bias": 4.869,
+          "r": 0.7035,
+          "rmse": 5.6621
+        },
+        "pressure": {
+          "n": 1877,
+          "mae": 0.5973,
+          "bias": -0.497,
+          "r": 0.998,
+          "rmse": 0.7346
+        }
+      }
+    }
+  },
+  "climate": {
+    "source": "https://oss.fjhb.org/202107/15/210715075045560.pdf#page=102",
+    "mean": [
+      1.82,
+      1.78,
+      1.19,
+      1.0,
+      0.77,
+      0.63,
+      0.47,
+      0.62,
+      1.59,
+      1.62,
+      1.4,
+      1.92
+    ],
+    "max": [
+      4.12,
+      4.45,
+      3.87,
+      3.35,
+      2.79,
+      2.9,
+      5.51,
+      4.34,
+      4.28,
+      3.76,
+      3.59,
+      3.74
+    ],
+    "peak": 5.51
+  }
+}

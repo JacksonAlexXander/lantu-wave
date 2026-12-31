@@ -1,0 +1,23 @@
+{
+  "id": "pingtan-cloud",
+  "name": "福建平潭东侧",
+  "time": "2023-05-28T02:50:42.156000Z",
+  "utc": "2023-05-28T02:50:42.156000Z",
+  "lat": 25.404244,
+  "lon": 119.954513,
+  "cloud_fraction": 0.8622627258300781,
+  "cloud_pixels": 226037,
+  "scl_pixels": 262144,
+  "rgb": "rejected.png",
+  "window_m": 10240,
+  "pixel_m": 10,
+  "attribution": "Contains modified Copernicus Sentinel data (2023)",
+  "scene": "S2A_50RQP_20230528_0_L2A",
+  "source": "https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_50RQP_20230528_0_L2A",
+  "row": 8192,
+  "col": 9216,
+  "size_px": 1024,
+  "water_pct": 13.774,
+  "cloud_pct": 86.226,
+  "reason": "大部分海面被云遮挡，无法可靠提取波纹，未计算谱峰。"
+}
