@@ -63,14 +63,21 @@ def update(d,previous,waiting,run):
                      pred=b[method],old=b["joint"],base=b["lastInput"],file=run)
         added+=1
     for (code,t),a in pending.items():
+        # The display window (24 issues) is shorter than our observation retry
+        # window (72 h). Never count evicted rows again on the following run.
+        matched=set(a.get("matched",[]))
         for lead,pred in enumerate(a["pred"],1):
             valid=t+lead*HOUR
             key=(code,t,lead)
-            if key in by_key or not a["completed"]<valid<completed or (code,valid) not in obs:
+            if key in by_key:
+                matched.add(lead)
+            if lead in matched or not a["completed"]<valid<completed or (code,valid) not in obs:
                 continue
+            matched.add(lead)
             by_key[key]=dict(id=code,name=SITES[code],issue=t,completed=a["completed"],lead=lead,
                 valid=valid,seen=completed,obs=obs[code,valid],pred=pred,base=a["base"],method=a["method"],
                 old=a["old"][lead-1],file=a["file"],obsfile=run)
+        a["matched"]=sorted(matched)
     # Keep the web response bounded. Retain every original forecast in the commit history.
     issues=sorted({k[1] for k in by_key})[-24:]
     rows=[r for k,r in sorted(by_key.items(),key=lambda pair:(pair[0][1],pair[0][0],pair[0][2])) if k[1] in issues]
