@@ -15,7 +15,6 @@ from gate import published, complete
 H = 3600
 REPO = 'JacksonAlexXander/lantu-wave'
 API = 'https://api.github.com/repos/' + REPO + '/actions/'
-UTC = dt.timezone.utc
 BJ = dt.timezone(dt.timedelta(hours=8))
 
 
@@ -72,6 +71,23 @@ def covered(runs, now, this):
                and 0 <= now - epoch(r['created_at']) < 12*H for r in runs)
 
 
+def active_plans(now, this, request=api):
+    # Filter by active states so short, completed checks cannot push a whole
+    # day's reservations out of the first results page. A workflow_run can be
+    # either a one-off recovery or a day plan seeded by the normal schedule.
+    for state in ('waiting','in_progress'):
+        path='workflows/reserve.yml/runs?branch=main&per_page=100&status='+state
+        for r in request(path)['workflow_runs']:
+            if r['event']=='workflow_run' and r['id']<this:
+                jobs=request('runs/'+str(r['id'])+'/jobs?per_page=100')['jobs']
+                if not any(j['name'].startswith('reserve at hour ') for j in jobs):
+                    continue
+                r=dict(r,event='schedule')
+            if covered([r],now,this):
+                return True
+    return False
+
+
 def current(hour, read=published):
     try:
         d = read()
@@ -91,7 +107,7 @@ def recovery_hour(run, now):
     # in this issue and still within the issue can receive a single delayed check.
     if (elapsed < 15*60 and start <= now < hour*H+35*60
             and run['head_branch']=='main' and run['head_repository']['full_name']==REPO
-            and (run['event']=='workflow_dispatch' or run['conclusion']=='failure')):
+            and (run['event'] in ('workflow_dispatch','schedule') or run['conclusion']=='failure')):
         return hour
     return None
 
@@ -100,21 +116,21 @@ def plan():
     now = int(time.time())
     if os.environ['GITHUB_EVENT_NAME']=='workflow_run':
         run = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())['workflow_run']
+        if run['head_repository']['full_name']!=REPO or run['head_branch']!='main':
+            raise RuntimeError('Unexpected upstream repository or branch')
         first = recovery_hour(run,now)
-        if first is None:
+        if first is not None and (run['conclusion']!='success' or not current(first)):
+            note('One additional publication check for '+label(first)+' UTC+8 in 15 minutes.')
+            return output(mode='recover',first=first,delay='lantu-release-15m')
+        # Only native schedule events (plus an explicit manual day plan) can
+        # renew a plan. A release dispatched by this workflow cannot renew it.
+        if run['event']!='schedule':
             return note('No additional retry is needed for this request.')
-        if run['conclusion']=='success' and current(first):
-            return note('The issue is complete on Pages.')
-        mode,minutes = 'recover',15
-        note('One additional publication check for '+label(first)+' UTC+8 in 15 minutes.')
-    else:
-        runs = api('workflows/reserve.yml/runs?branch=main&per_page=100')['workflow_runs']
-        if covered(runs,now,int(os.environ['GITHUB_RUN_ID'])):
-            return note('An active release plan already covers the next 12 hours.')
-        first,minutes = aligned(time.time())
-        mode = 'reserve'
-        note('Planned checks from '+label(first)+' through '+label(first+23)+' UTC+8. First wait: '+str(minutes)+' min.')
-    output(mode=mode,first=first,delay=f'lantu-release-{minutes:02}m')
+    if active_plans(now,int(os.environ['GITHUB_RUN_ID'])):
+        return note('An active release plan already covers the next 12 hours.')
+    first,minutes = aligned(time.time())
+    note('Planned checks from '+label(first)+' through '+label(first+23)+' UTC+8. First wait: '+str(minutes)+' min.')
+    output(mode='reserve',first=first,delay=f'lantu-release-{minutes:02}m')
 
 
 def release():
@@ -128,7 +144,12 @@ def release():
     if seconds < (900 if mode=='recover' else 0):
         raise RuntimeError('Timer fired early. Check the release environment. No dispatch.')
     if seconds >= H:
-        return note('Expired slot for '+label(hour)+' UTC+8. No historical backfill.')
+        if mode=='recover':
+            return note('Expired recovery for '+label(hour)+' UTC+8. No historical backfill.')
+        # Timer queues may be released late. Keep the other 23 slots useful
+        # even if the very first job had to wait through a whole hour.
+        note('Delayed slot for '+label(hour)+' UTC+8. Checking only the current issue.')
+        hour = now//H
     if current(hour):
         return note('Already published complete 24 h forecasts for '+label(hour)+' UTC+8.')
     # Never hand a credential to the website. Only dispatch this fixed workflow on main.

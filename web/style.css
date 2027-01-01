@@ -61,7 +61,8 @@ button[data-set=event].plain{font-size:inherit}
 .cloudLine span:first-child{color:#26586b}
 .cloudLine strong,.cloudLine .degraded{color:#94510e;font-weight:600}
 .cloudLine strong{display:block;background:#fff3de;padding:4px 10px;border-radius:5px}
-footer .credit a{color:#006e62;text-underline-offset:2px}
+footer .credit a,.cloudLine a{color:#006e62;text-underline-offset:2px}
+.cloudLine a{white-space:nowrap}
 @media(max-width:760px){
  .cloudLine{gap:3px 12px;font-size:11px;margin-bottom:11px}
  .intro:has(+.cloudLine)>.row{gap:6px}

@@ -73,12 +73,14 @@ const switchKind=()=>pills('kind',{grid:'外海网格',buoy:'近岸浮标'})
 
 // Cloud generation is independent of the browser. Fetch only the published file.
 let cloudReadFailed=false,lastRead=0
-const cloudTick=5*60*1000
+const cloudMinute=60000
+const cloudRecord='<a href="https://github.com/JacksonAlexXander/lantu-wave/actions/workflows/forecast.yml" target="_blank" rel="noopener noreferrer">运行记录</a>'
+const cloudInterval=now=>now>=L.issued+H?cloudMinute:5*cloudMinute
 const cloudComplete=d=>Number.isFinite(d.cloud?.completed)?d.cloud.completed:0
 const cloudFreshness=()=>{
  const age=Date.now()-L.issued
  if(age>=24*H)return ['预报已过期','24 小时预报已结束，仅供回看。']
- if(age>=2*H)return ['云端更新延迟','距起报已满 '+Math.floor(age/H)+' 小时，暂时显示上次预报。']
+ if(age>=H+15*cloudMinute)return ['云端更新延迟','本小时预报尚未发布，仍显示 '+short(L.issued)+' 起报的数据。']
  if(!cloudComplete(L))return ['预报快照','等待首次云端更新。']
  if(cloudReadFailed)return ['未能同步','本次未能读取新版，继续显示已有预报。']
  return ['云端预报','']
@@ -101,7 +103,7 @@ function cloudDetails(){
  return '<div class="cloudLine" role="status">'+
   '<span>'+ic('refresh-cw',13)+when+'</span>'+
   '<span class="'+(n<4?'degraded':'')+'">'+counts.join(' · ')+'</span>'+
-  '<span>按小时生成 · 每 15 分钟计划检查，可能延迟</span>'+
+  '<span>按小时起报 · 预约发布与定时补查</span>'+cloudRecord+
   (warn?'<strong>'+warn+'</strong>':'')+'</div>'
 }
 const liveTools=()=>cloudStatus()+'<button class="btn" title="重新读取云端已发布的预报" data-do="refresh" '+(S.refreshing?'disabled':'')+'>'+ic('refresh-cw',15)+(S.refreshing?'检查中…':'检查更新')+'</button>'+btn('download','导出预报','download','primary')
@@ -279,7 +281,8 @@ function help(){
  ['可见光与底图','<a href="https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/S2L2A.html">Sentinel-2 L2A</a> 历史真彩与二维频谱。影像估高使用 2025–2026 年真实过境样本，与纹理波长示例和测高仪订正分开。Contains modified Copernicus Sentinel data (2022, 2023, 2025, 2026). <a href="https://doi.org/10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f">GEBCO Compilation Group (2024), GEBCO 2024 Grid</a> 裁剪着色。岸线取自 <a href="https://doi.org/10.5281/zenodo.7254221">© ESA WorldCover project 2021</a> / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。地形仅作局部示意，不能用于导航。'],
  ['参考与误差解释','参考 <a href="https://proceedings.neurips.cc/paper_files/paper/2025/hash/7691484a7a35d5e2742279c1d926b778-Abstract-Conference.html">NeurIPS 2025 STELLA</a> 及 <a href="https://ojs.aaai.org/index.php/AAAI/article/view/40072">AAAI 2026 多尺度通道建模</a> 的时空特征与通道对照思路。MAE 为平均绝对误差，RMSE 为均方根误差。CSI 为命中数除以命中、漏报和误报数之和。重叠样本不独立。经验区间由标定期各提前量绝对误差 80% 分位数构建。'],
 
- ['云端生成与发布','GitHub Actions 计划在每小时第 7、22、37、52 分钟检查报次。已有本小时四站 V4 完整预报时跳过重复计算，若网页与已保存报次不一致则补发。排队、数据源与发布服务都可能造成延迟。页面显示最近成功发布的预报，更新失败保留上一报。起报满 2 小时未更新则标记延迟，满 24 小时转为历史回看。页面打开且在前台时每 5 分钟检查一次，也可点击“检查更新”。此操作仅读取已发布的数据。最近一次资料抓取开始于北京时间 '+bj(L.fetched)+'。'],
+ ['云端生成与发布','按小时起报 · 预约发布与定时补查。GitHub Actions 预约在每个整点后的几分钟内启动，另在每小时第 7、22、37、52 分钟补查。四站 V4 齐全时跳过重复计算，页面缺少已保存的报次时补发。排队和数据源延迟可能影响发布时间。更新失败时保留上一报。整点后 15 分钟仍未收到本小时预报，页面提示延迟。起报满 24 小时仅供回看。'+cloudRecord+'。'],
+ ['浏览器同步','页面在前台时通常每 5 分钟核对一次。跨入新一小时后，未收到当小时预报前每分钟核对。切回页面时若距上次核对已满 1 分钟，会自动检查。点击“检查更新”仅读取已发布的预报。最近一次资料抓取开始于北京时间 '+bj(L.fetched)+'。'],
  ['连续核验','“预报跟踪”只纳入首次保存后才获得的实测。实际提前量从预报保存完成时算起。回放仅提供起报条件齐全的测试窗口。现场 CSV 文件由浏览器在当前页面处理。'],
  ['来源与许可','风浪数据由 <a href="https://open-meteo.com/">Open-Meteo</a> 提供，按 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> 使用，已进行筛选、插值和模型订正。四站观测来自交通部中央氣象署 / 經濟部水利署，O-B0075-001、O-B0075-002 和站表 O-B0076-001，2024–2026 年。依<a href="https://data.gov.tw/license">政府資料開放授權條款第 1 版</a>使用，历史序列由 Swell.fyi 整理。JMA 台风路径按小时插值并节选，仅用于事后分析。'],
  ['平潭观测与图标','Generated using E.U. Copernicus Marine Service Information. <a href="https://doi.org/10.48670/moi-00036">漂流浮标</a> · <a href="https://doi.org/10.48670/moi-00179">卫星测高</a>。选取区域观测，计算与机位的距离并对照模式结果。<a href="https://zenodo.org/records/20311234">Zhu 等的 FT3 资料</a>（2026，CC BY 4.0）按整点汇总，保留缺测。图标采用 <a href="lucide-LICENSE.txt">Lucide（ISC）</a>。']
@@ -328,7 +331,7 @@ async function readPublished(manual=false){
  const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),20000)
  try{
   // A short, shared cache key avoids serving an old Pages response across updates.
-  const key=manual?Date.now():Math.floor(Date.now()/cloudTick)
+  const key=manual?Date.now():Math.floor(Date.now()/cloudMinute)
   const res=await fetch('live.json?issue='+key,{cache:'no-store',signal:abort.signal})
   if(!res.ok)throw Error('读取预报失败')
   return validateLive(await res.json())
@@ -347,7 +350,15 @@ function useForecast(d){
 function repaintCloud(){
  // Keep focus on range controls and file fields while checking an unchanged issue.
  const details=root.querySelector('.cloudLine')
- if(details)details.outerHTML=cloudDetails()
+ if(details){
+  // Do not displace keyboard focus on the workflow link during a background check.
+  const next=cloudDetails()
+  if(details.outerHTML!==next){
+   const focused=details.contains(document.activeElement)
+   details.outerHTML=next
+   if(focused)root.querySelector('.cloudLine a')?.focus({preventScroll:true})
+  }
+ }
  const status=root.querySelector('.intro .status')
  if(status)status.outerHTML=cloudStatus()
  const button=root.querySelector('[data-do="refresh"]')
@@ -375,10 +386,21 @@ async function refresh(manual=true){
   else repaintCloud()
  }
 }
-function checkPublished(){
+function checkPublished(focus=false){
  if(!L||document.hidden||S.refreshing)return
  repaintCloud()
- if(Date.now()-lastRead>=cloudTick)refresh(false)
+ const now=Date.now(),elapsed=now-lastRead
+ // Compare minute buckets so a timer firing a few milliseconds early never skips a minute.
+ const minutes=Math.floor(now/cloudMinute)-Math.floor(lastRead/cloudMinute)
+ const due=minutes>=cloudInterval(now)/cloudMinute
+ if(elapsed<0||due||(focus&&elapsed>=cloudMinute))return refresh(false)
+}
+function schedulePublished(){
+ // Align ticks with the issue clock even after browser sleep and delayed callbacks.
+ setTimeout(()=>{
+  schedulePublished()
+  checkPublished()
+ },cloudMinute-Date.now()%cloudMinute+50)
 }
 function download(){
  const rows=[['地点','纬度','经度','起报 北京时间','有效 北京时间','时效 h','预报有效波高 m','区间下界 m','区间上界 m','GFS有效波高 m','GFS平均周期 s','GFS波向 °','GFS风速 m/s','波高模型','原联合 m','V2 m','V3 m','波浪场起报 北京时间','V3 联合判别触发（试验）']]
@@ -472,8 +494,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.playing)
  ;[ST,VS,TK,PT]=await Promise.all(['storm.json','visible_hs.json','track.json','pingtan_obs.json'].map(get))
  ;[L,G,B,P,O,C,R]=await Promise.all([readPublished(),...['stats.json','buoy.json','passes.json','optical/index.json','optical/rejected.json','risk.json'].map(get)])
  lastRead=Date.now()
- setInterval(checkPublished,60000)
- document.addEventListener('visibilitychange',checkPublished)
+ schedulePublished()
+ document.addEventListener('visibilitychange',()=>checkPublished(true))
+ window.addEventListener('focus',()=>checkPublished(true))
+ window.addEventListener('pageshow',()=>checkPublished(true))
  window.addEventListener('online',()=>{lastRead=0;checkPublished()})
  if(['#storm','#farm','#reading','#pingtan','#visible'].includes(location.hash)){const k=location.hash.slice(1);if(k==='visible'){S.page='remote';S.rs='hs'}else{S.page='metrics';S.eval=k}}
  S.pass=Math.max(0,P.findIndex(f=>f.site===0&&f.swh>2.3));render()
