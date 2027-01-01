@@ -1,0 +1,36 @@
+name: Verify reserved forecast on Pages
+run-name: "Check publication for UTC hour ${{ inputs.issue }}"
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Unix hour to check once, 15 minutes after the request
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: followup-${{ inputs.issue }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: lantu-release-15m
+      deployment: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: ops
+      - run: python3 -B ops/reserve.py release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIRST: ${{ inputs.issue }}
+          MODE: recover
+          OFFSET: '0'
