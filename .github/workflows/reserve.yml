@@ -1,0 +1,85 @@
+name: Reserve hourly Pages releases
+run-name: "${{ github.event_name == 'workflow_run' && 'Check forecast recovery' || 'Reserve the next 24 hourly releases' }}"
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_run:
+    workflows: ['Lantu forecast and Pages']
+    types: [completed]
+    branches: [main]
+permissions: {}
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && (github.event.workflow_run.event == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      delay: ${{ steps.plan.outputs.delay }}
+      first: ${{ steps.plan.outputs.first }}
+      mode: ${{ steps.plan.outputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: ops
+      - id: plan
+        run: python3 -B ops/reserve.py plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+  first:
+    needs: plan
+    if: needs.plan.outputs.delay != ''
+    name: ${{ needs.plan.outputs.mode }} at hour ${{ needs.plan.outputs.first }}
+    environment:
+      name: ${{ needs.plan.outputs.delay }}
+      deployment: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: ops
+      - run: python3 -B ops/reserve.py release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIRST: ${{ needs.plan.outputs.first }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          OFFSET: '0'
+  following:
+    needs: [plan, first]
+    if: always() && !cancelled() && needs.plan.outputs.mode == 'reserve' && needs.plan.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        minutes: [60,120,180,240,300,360,420,480,540,600,660,720,780,840,900,960,1020,1080,1140,1200,1260,1320,1380]
+    name: Release check after ${{ matrix.minutes }} min
+    environment:
+      name: lantu-release-${{ matrix.minutes }}m
+      deployment: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: ops
+      - run: python3 -B ops/reserve.py release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIRST: ${{ needs.plan.outputs.first }}
+          MODE: reserve
+          OFFSET: ${{ matrix.minutes }}
