@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 import time
 import urllib.request
-from gate import published, complete
+from gate import published, complete, STATIONS
 
 H = 3600
 REPO = 'JacksonAlexXander/lantu-wave'
@@ -143,16 +143,87 @@ def plan():
 
 
 def arrange_check(hour):
-    # Arrange exactly one check before requesting inference so even an aborted
-    # publication has a recovery path. A recovery cannot arm another check.
+    # Each accepted request starts one independent 15-minute timer. Never
+    # arm a new timer from :35 onward, even for a missing station.
     if int(time.time())-hour*H >= 35*60:
         return
     try:
         result=api('workflows/recheck.yml/dispatches', {
             'ref':'main','inputs':{'issue':str(hour)},'return_run_details':True})
-        note('Reserved a single 15-minute follow-up. '+result.get('html_url',''))
+        note('Reserved a 15-minute follow-up. '+result.get('html_url',''))
     except (OSError,ValueError) as ex:
         note('::warning::Follow-up unavailable: '+type(ex).__name__+'. Continuing with publication.')
+
+
+def later_allowed(hour, now, started):
+    # Check both the wall-clock deadline and the *actual* previous wait.
+    # This caps the initial check plus subsequent checks at three per issue
+    # and prevents a dispatch loop even if the environment timer is removed.
+    return hour*H <= started <= now-900 and 900 <= now-hour*H < 35*60
+
+
+def follow_up(hour, now):
+    if (os.environ.get('GITHUB_WORKFLOW')!='Verify reserved forecast on Pages'
+            or now-hour*H >= 35*60):
+        return
+    try:
+        run=api('runs/'+str(int(os.environ['GITHUB_RUN_ID'])))
+        if (run['path']=='.github/workflows/recheck.yml' and run['event']=='workflow_dispatch'
+                and later_allowed(hour,now,epoch(run['created_at']))):
+            arrange_check(hour)
+    except (ValueError,OSError,KeyError) as ex:
+        note('::warning::Could not schedule an additional check: '+type(ex).__name__)
+
+
+def station_ready(data, hour, raw):
+    # Only skip if all missing stations still lack the required t-1 reading.
+    # A degraded model with valid input is always worth retrying.
+    import io
+    import xml.etree.ElementTree as ET
+    import zipfile
+    if data.get('issued')!=hour*H*1000:
+        return True
+    missing=STATIONS-{s['id'] for s in data['buoys'] if len(s.get('v4',[]))==24}
+    if not missing or any(b['id'] in missing and b.get('joint') for b in data['buoys']):
+        return True
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        for station in sorted(missing):
+            f=z.getinfo(station+'.xml')
+            if f.file_size>3_000_000:
+                return True
+            root=ET.fromstring(z.read(f))
+            if root.findtext('.//{*}StationID')!=station:
+                return True
+            samples=root.findall('.//{*}StationObsTime')
+            if not samples:
+                return True
+            for row in samples:
+                if epoch(row.findtext('{*}DataTime'))!=(hour-1)*H:
+                    continue
+                try:
+                    h=float(row.findtext('.//{*}WaveHeight'))
+                except (ValueError,TypeError):
+                    continue
+                if 0<h<24:
+                    return True
+    return False
+
+
+def station_pending(hour):
+    # When the source cannot be checked reliably, give the main job a chance.
+    try:
+        data=published()
+        if data['issued']!=hour*H*1000 or len(data['sites'])!=10:
+            return False
+        if any(len(s.get('h',[]))!=24 for s in data['sites']):
+            return False
+        src='https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Observation/O-B0075-001.zip'
+        with urllib.request.urlopen(src,timeout=20) as response:
+            raw=response.read(12_000_000)
+        return not station_ready(data,hour,raw)
+    except Exception as ex:
+        note('Station precheck unavailable: '+type(ex).__name__)
+        return False
 
 
 def check_renewal(offset):
@@ -200,6 +271,10 @@ def release():
         return note('Already published complete 24 h forecasts for '+label(hour)+' UTC+8.')
     if mode=='reserve':
         arrange_check(hour)
+    else:
+        follow_up(hour,int(time.time()))
+    if mode=='recover' and station_pending(hour):
+        return note('Still missing required buoy observations. Kept the issued forecast and its original timestamps.')
     # Never hand a credential to the website. Only dispatch this fixed workflow on main.
     for attempt in range(3):
         if int(time.time())//H != hour:
