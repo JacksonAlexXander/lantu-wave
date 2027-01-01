@@ -43,7 +43,10 @@ def validate(d,previous,now):
     counts = {k:sum(k in b for b in d["buoys"]) for k in MODELS}
     check(cloud["counts"]==counts, "incorrect coverage report")
     if stamp==previous["issued"] and "cloud" in previous:
-        check([counts[k] for k in MODELS]>=[previous["cloud"]["counts"][k] for k in MODELS],"same issue would degrade")
+        def rank(archive):
+            return {b["id"]:next((len(MODELS)-i for i,k in enumerate(MODELS) if k in b),0) for b in archive["buoys"]}
+        before,after=rank(previous),rank(d)
+        check(all(after.get(s,0)>=level for s,level in before.items()),"same issue would degrade a station")
     json.dumps(d, allow_nan=False)
 
 def update(d,previous,waiting,run):

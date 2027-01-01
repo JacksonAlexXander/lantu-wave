@@ -101,7 +101,7 @@ function cloudDetails(){
  return '<div class="cloudLine" role="status">'+
   '<span>'+ic('refresh-cw',13)+when+'</span>'+
   '<span class="'+(n<4?'degraded':'')+'">'+counts.join(' · ')+'</span>'+
-  '<span>每小时第 37 分钟计划更新，排队可能延迟</span>'+
+  '<span>按小时生成 · 每 15 分钟计划检查，可能延迟</span>'+
   (warn?'<strong>'+warn+'</strong>':'')+'</div>'
 }
 const liveTools=()=>cloudStatus()+'<button class="btn" title="重新读取云端已发布的预报" data-do="refresh" '+(S.refreshing?'disabled':'')+'>'+ic('refresh-cw',15)+(S.refreshing?'检查中…':'检查更新')+'</button>'+btn('download','导出预报','download','primary')
@@ -279,7 +279,7 @@ function help(){
  ['可见光与底图','<a href="https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/S2L2A.html">Sentinel-2 L2A</a> 历史真彩与二维频谱。影像估高使用 2025–2026 年真实过境样本，与纹理波长示例和测高仪订正分开。Contains modified Copernicus Sentinel data (2022, 2023, 2025, 2026). <a href="https://doi.org/10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f">GEBCO Compilation Group (2024), GEBCO 2024 Grid</a> 裁剪着色。岸线取自 <a href="https://doi.org/10.5281/zenodo.7254221">© ESA WorldCover project 2021</a> / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。地形仅作局部示意，不能用于导航。'],
  ['参考与误差解释','参考 <a href="https://proceedings.neurips.cc/paper_files/paper/2025/hash/7691484a7a35d5e2742279c1d926b778-Abstract-Conference.html">NeurIPS 2025 STELLA</a> 及 <a href="https://ojs.aaai.org/index.php/AAAI/article/view/40072">AAAI 2026 多尺度通道建模</a> 的时空特征与通道对照思路。MAE 为平均绝对误差，RMSE 为均方根误差。CSI 为命中数除以命中、漏报和误报数之和。重叠样本不独立。经验区间由标定期各提前量绝对误差 80% 分位数构建。'],
 
- ['云端生成与发布','GitHub Actions 计划在每小时第 37 分钟运行。排队、数据源与发布服务都可能造成延迟。页面显示最近成功发布的预报，更新失败保留上一报。起报满 2 小时未更新则标记延迟，满 24 小时转为历史回看。页面打开且在前台时每 5 分钟检查一次，也可点击“检查更新”。此操作仅读取已发布的数据。最近一次资料抓取开始于北京时间 '+bj(L.fetched)+'。'],
+ ['云端生成与发布','GitHub Actions 计划在每小时第 7、22、37、52 分钟检查报次。已有本小时四站 V4 完整预报时跳过重复计算，若网页与已保存报次不一致则补发。排队、数据源与发布服务都可能造成延迟。页面显示最近成功发布的预报，更新失败保留上一报。起报满 2 小时未更新则标记延迟，满 24 小时转为历史回看。页面打开且在前台时每 5 分钟检查一次，也可点击“检查更新”。此操作仅读取已发布的数据。最近一次资料抓取开始于北京时间 '+bj(L.fetched)+'。'],
  ['连续核验','“预报跟踪”只纳入首次保存后才获得的实测。实际提前量从预报保存完成时算起。回放仅提供起报条件齐全的测试窗口。现场 CSV 文件由浏览器在当前页面处理。'],
  ['来源与许可','风浪数据由 <a href="https://open-meteo.com/">Open-Meteo</a> 提供，按 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> 使用，已进行筛选、插值和模型订正。四站观测来自交通部中央氣象署 / 經濟部水利署，O-B0075-001、O-B0075-002 和站表 O-B0076-001，2024–2026 年。依<a href="https://data.gov.tw/license">政府資料開放授權條款第 1 版</a>使用，历史序列由 Swell.fyi 整理。JMA 台风路径按小时插值并节选，仅用于事后分析。'],
  ['平潭观测与图标','Generated using E.U. Copernicus Marine Service Information. <a href="https://doi.org/10.48670/moi-00036">漂流浮标</a> · <a href="https://doi.org/10.48670/moi-00179">卫星测高</a>。选取区域观测，计算与机位的距离并对照模式结果。<a href="https://zenodo.org/records/20311234">Zhu 等的 FT3 资料</a>（2026，CC BY 4.0）按整点汇总，保留缺测。图标采用 <a href="lucide-LICENSE.txt">Lucide（ISC）</a>。']

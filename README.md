@@ -2,7 +2,7 @@
 
 [打开预报](https://jacksonalexxander.github.io/lantu-wave/)　·　[逐场复盘](https://jacksonalexxander.github.io/lantu-wave/#typhoon)　·　[平潭风场](https://jacksonalexxander.github.io/lantu-wave/#farm)　·　[云端运行记录](https://github.com/JacksonAlexXander/lantu-wave/actions/workflows/forecast.yml)
 
-每小时第 37 分钟计划获取最新资料，生成十个海域格点和资料可用浮标的未来 24 小时有效波高。公布北京时间起报和模型覆盖情况。执行排队、输入延迟或上游故障均可能影响更新。预报计算和发布不依赖访问者的电脑，页面打开后每五分钟检查新报次。
+云端在每小时第 7、22、37、52 分钟计划检查报次，当前小时的完整预报已发布时跳过，已保存但网页尚未同步时补发。需要新一期时获取最新资料并生成十个海域格点和资料可用浮标的未来 24 小时有效波高。公布北京时间起报和模型覆盖情况。执行排队、输入延迟或上游故障均可能影响更新。预报计算和发布不依赖访问者的电脑，页面打开后每五分钟检查新报次。
 
 ## 如何判断预报是否可用
 
