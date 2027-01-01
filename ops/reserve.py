@@ -62,30 +62,34 @@ def aligned(now):
     return first, minutes
 
 
-def covered(runs, now, this):
-    # Plan at most once per 12 h. The 12 h overlap protects renewal from lost
-    # cron events. Finished/cancelled plans never count. Prefer older requests
-    # if two timers arrive together.
-    return any(r['id'] < this and r['event'] in ('schedule','workflow_dispatch')
-               and r['head_branch']=='main' and r['status'] != 'completed'
-               and 0 <= now - epoch(r['created_at']) < 12*H for r in runs)
-
-
-def active_plans(now, this, request=api):
-    # Filter by active states so short, completed checks cannot push a whole
-    # day's reservations out of the first results page. A workflow_run can be
-    # either a one-off recovery or a day plan seeded by the normal schedule.
+def latest_plan(now, this, request=api):
+    # Read actual scheduled hours, not run age: a successor can be waiting
+    # overnight before its first issue. Ignore one-off recoveries entirely.
+    latest = None
     for state in ('waiting','in_progress'):
         path='workflows/reserve.yml/runs?branch=main&per_page=100&status='+state
-        for r in request(path)['workflow_runs']:
-            if r['event']=='workflow_run' and r['id']<this:
-                jobs=request('runs/'+str(r['id'])+'/jobs?per_page=100')['jobs']
-                if not any(j['name'].startswith('reserve at hour ') for j in jobs):
-                    continue
-                r=dict(r,event='schedule')
-            if covered([r],now,this):
-                return True
-    return False
+        for run in request(path)['workflow_runs']:
+            if run['id'] >= this or run['head_branch']!='main' or run['status']=='completed':
+                continue
+            jobs=request('runs/'+str(run['id'])+'/jobs?per_page=100')['jobs']
+            for j in jobs:
+                if j['name'].startswith('reserve at hour '):
+                    start = int(j['name'].split()[-1])
+                    if now//H-24 < start <= now//H+16:
+                        latest = start if latest is None else max(latest,start)
+    return latest
+
+
+def next_batch(now, latest, automatic):
+    hour, sec = divmod(int(now), H)
+    # One day at a time. After 6 successful clock hours, arrange the next
+    # day with a 3-hour overlap, even when cron delivery is interrupted.
+    # Round back to :03..:08 on each handoff instead of accumulating drift.
+    if automatic and latest==hour-6 and 180 <= sec < 1080:
+        return hour+15, 900-5*((sec-180)//300)
+    if latest is not None and latest>hour-12:
+        return None
+    return aligned(now)
 
 
 def current(hour, read=published):
@@ -124,13 +128,16 @@ def plan():
         if first is not None and (run['conclusion']!='success' or not current(first)):
             note('One additional publication check for '+label(first)+' UTC+8 in 15 minutes.')
             return output(mode='recover',first=first,delay='lantu-release-15m')
-        # Only native schedule events (plus an explicit manual day plan) can
-        # renew a plan. A release dispatched by this workflow cannot renew it.
+        # A forecast completion cannot initiate a new batch of releases.
         if run['event']!='schedule':
             return note('No additional retry is needed for this request.')
-    if active_plans(now,int(os.environ['GITHUB_RUN_ID'])):
+    latest=latest_plan(now,int(os.environ['GITHUB_RUN_ID']))
+    automatic=(os.environ['GITHUB_EVENT_NAME']=='workflow_dispatch'
+               and os.environ.get('GITHUB_ACTOR')=='github-actions[bot]')
+    batch=next_batch(time.time(),latest,automatic)
+    if not batch:
         return note('An active release plan already covers the next 12 hours.')
-    first,minutes = aligned(time.time())
+    first,minutes=batch
     note('Planned checks from '+label(first)+' through '+label(first+23)+' UTC+8. First wait: '+str(minutes)+' min.')
     output(mode='reserve',first=first,delay=f'lantu-release-{minutes:02}m')
 
@@ -149,14 +156,23 @@ def arrange_check(hour):
 
 
 def check_renewal(offset):
-    # At most one additional day if native cron events have gone missing.
-    # A bot-originated emergency plan is explicitly ineligible for this handoff.
-    if offset != 18*60 or os.environ.get('GITHUB_ACTOR','github-actions[bot]')=='github-actions[bot]':
+    # Never renew at startup. A handoff requires an existing delayed job,
+    # at least six elapsed hours and no newer reservation. Later attempts
+    # cover service outages. The next plan checks coverage a second time.
+    if offset not in (360,720,1080,1260,1380):
         return
     try:
-        if not active_plans(int(time.time()),float('inf')):
-            result=api('workflows/reserve.yml/dispatches',{'ref':'main','return_run_details':True})
-            note('No recent renewal. Requested one bounded backup plan. '+result.get('html_url',''))
+        now=int(time.time())
+        start=int(os.environ['FIRST'])
+        if now-start*H < 6*H:
+            return
+        latest=latest_plan(now,float('inf'))
+        if latest is not None and latest>start:
+            return
+        if next_batch(now,latest,True) is None:
+            return
+        result=api('workflows/reserve.yml/dispatches',{'ref':'main','return_run_details':True})
+        note('Requested the next release window. '+result.get('html_url',''))
     except (OSError,ValueError,KeyError) as ex:
         note('::warning::Could not check renewal: '+type(ex).__name__)
 
