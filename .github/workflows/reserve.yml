@@ -1,5 +1,5 @@
 name: Reserve hourly Pages releases
-run-name: "${{ github.event_name == 'workflow_run' && 'Check forecast recovery' || 'Reserve the next 24 hourly releases' }}"
+run-name: "${{ github.event_name == 'workflow_run' && 'Verify publication and schedule' || 'Reserve the next 24 hourly releases' }}"
 on:
   workflow_dispatch:
   schedule:
@@ -11,7 +11,7 @@ on:
 permissions: {}
 jobs:
   plan:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && (github.event.workflow_run.event == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure')))
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && (github.event.workflow_run.event == 'workflow_dispatch' || github.event.workflow_run.event == 'schedule' || github.event.workflow_run.conclusion == 'failure')))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
