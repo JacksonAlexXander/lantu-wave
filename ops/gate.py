@@ -14,14 +14,25 @@ def published():
     with urllib.request.urlopen(LIVE+'?check='+str(time.time_ns()),timeout=15) as response:
         return json.loads(response.read(4_000_000))
 
+def complete(data):
+    ready={s['id'] for s in data['buoys'] if len(s.get('v4',[]))==24}
+    return (ready==STATIONS and len(data['sites'])==10
+            and all(len(x.get('h',[]))==24 for x in data['sites'])
+            and bool(data.get('cloud',{}).get('run')))
+
+def trigger(event,actor):
+    # A reserved release must pass the same idempotency test as a scheduled check.
+    if event=='workflow_dispatch' and actor=='github-actions[bot]':
+        return 'schedule'
+    return event
+
 def decide(local, now, event, read=published):
     hour = now // HOUR * HOUR
     if local['issued'] > hour:
         raise RuntimeError('The archived issue is newer than the runner clock.')
     if event!='schedule' or local['issued']<hour:
         return 'forecast'
-    ready={s['id'] for s in local['buoys'] if len(s.get('v4',[]))==24}
-    if ready!=STATIONS or len(local['sites'])!=10 or not local.get('cloud',{}).get('run'):
+    if not complete(local):
         return 'forecast'
     try:
         online=read()
@@ -33,7 +44,8 @@ def decide(local, now, event, read=published):
 
 if __name__=='__main__':
     local=json.loads(Path('web/live.json').read_bytes())
-    mode=decide(local,int(time.time()*1000),os.environ['GITHUB_EVENT_NAME'])
+    event=trigger(os.environ['GITHUB_EVENT_NAME'],os.environ.get('GITHUB_ACTOR'))
+    mode=decide(local,int(time.time()*1000),event)
     with open(os.environ['GITHUB_OUTPUT'],'a')as stream:
         print('mode='+mode,file=stream)
     message={'skip':'Current issue already available on Pages with all four V4 forecasts.',
