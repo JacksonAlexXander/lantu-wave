@@ -118,6 +118,8 @@ def plan():
         run = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())['workflow_run']
         if run['head_repository']['full_name']!=REPO or run['head_branch']!='main':
             raise RuntimeError('Unexpected upstream repository or branch')
+        if run['event']=='workflow_dispatch' and run.get('actor',{}).get('login')=='github-actions[bot]':
+            return note('Automated releases already have an independent verification timer.')
         first = recovery_hour(run,now)
         if first is not None and (run['conclusion']!='success' or not current(first)):
             note('One additional publication check for '+label(first)+' UTC+8 in 15 minutes.')
@@ -131,6 +133,32 @@ def plan():
     first,minutes = aligned(time.time())
     note('Planned checks from '+label(first)+' through '+label(first+23)+' UTC+8. First wait: '+str(minutes)+' min.')
     output(mode='reserve',first=first,delay=f'lantu-release-{minutes:02}m')
+
+
+def arrange_check(hour):
+    # Arrange exactly one check before requesting inference so even an aborted
+    # publication has a recovery path. A recovery cannot arm another check.
+    if int(time.time())-hour*H >= 35*60:
+        return
+    try:
+        result=api('workflows/recheck.yml/dispatches', {
+            'ref':'main','inputs':{'issue':str(hour)},'return_run_details':True})
+        note('Reserved a single 15-minute follow-up. '+result.get('html_url',''))
+    except (OSError,ValueError) as ex:
+        note('::warning::Follow-up unavailable: '+type(ex).__name__+'. Continuing with publication.')
+
+
+def check_renewal(offset):
+    # At most one additional day if native cron events have gone missing.
+    # A bot-originated emergency plan is explicitly ineligible for this handoff.
+    if offset != 18*60 or os.environ.get('GITHUB_ACTOR','github-actions[bot]')=='github-actions[bot]':
+        return
+    try:
+        if not active_plans(int(time.time()),float('inf')):
+            result=api('workflows/reserve.yml/dispatches',{'ref':'main','return_run_details':True})
+            note('No recent renewal. Requested one bounded backup plan. '+result.get('html_url',''))
+    except (OSError,ValueError,KeyError) as ex:
+        note('::warning::Could not check renewal: '+type(ex).__name__)
 
 
 def release():
@@ -150,8 +178,12 @@ def release():
         # even if the very first job had to wait through a whole hour.
         note('Delayed slot for '+label(hour)+' UTC+8. Checking only the current issue.')
         hour = now//H
+    if mode=='reserve':
+        check_renewal(offset)
     if current(hour):
         return note('Already published complete 24 h forecasts for '+label(hour)+' UTC+8.')
+    if mode=='reserve':
+        arrange_check(hour)
     # Never hand a credential to the website. Only dispatch this fixed workflow on main.
     for attempt in range(3):
         if int(time.time())//H != hour:

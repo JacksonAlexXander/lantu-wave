@@ -2,7 +2,7 @@
 
 [打开预报](https://jacksonalexxander.github.io/lantu-wave/)　·　[逐场复盘](https://jacksonalexxander.github.io/lantu-wave/#typhoon)　·　[平潭风场](https://jacksonalexxander.github.io/lantu-wave/#farm)　·　[云端运行记录](https://github.com/JacksonAlexXander/lantu-wave/actions/workflows/forecast.yml)
 
-[未来 24 小时的发布检查](https://github.com/JacksonAlexXander/lantu-wave/actions/workflows/reserve.yml)会提前排好，首轮通常在整点后几分钟启动。每小时第 7、22、37、52 分钟另有独立的定时补查。每小时第 13、43 分钟和主流程的自然定时事件会检查是否需要续排。两批检查有重叠，已发布并且四站 V4 齐全时跳过重复计算。若页面落后于已保存的完整报次，云端会重新发布。
+[未来 24 小时的发布检查](https://github.com/JacksonAlexXander/lantu-wave/actions/workflows/reserve.yml)会提前排好，首轮通常在整点后几分钟启动。预约发起计算的同时，会[单独安排一次复查](https://github.com/JacksonAlexXander/lantu-wave/actions/workflows/recheck.yml)，15 分钟后检查网站是否更新，必要时重试。每小时第 7、22、37、52 分钟另有独立的定时补查。每小时第 13、43 分钟和主流程的自然定时事件会检查是否需要续排。两批检查有重叠，已发布并且四站 V4 齐全时跳过重复计算。若页面落后于已保存的完整报次，云端会重新发布。
 
 每次生成十个格点和资料可用浮标的未来 24 小时有效波高。网页打开后通常每五分钟核对一次。跨入下一个小时后会每分钟核对，直到新报抵达。预报计算和发布均不依赖访问者的电脑。排队、资料延迟与发布故障都可能影响时效，按实际起报与云端生成时间使用。
 
